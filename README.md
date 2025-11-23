@@ -95,9 +95,7 @@ MODEL_CONFIG = GPTConfig(
     sequence_length=128  # Shorter context
 )
 BATCH_SIZE = 8
-
-
-```markdown
+```
 
 For High-Resource (GPU / Cloud)
 
@@ -114,47 +112,34 @@ MODEL_CONFIG = GPTConfig(
 )
 BATCH_SIZE = 32
 ACCUMULATION_STEPS = 4
-
+```
 
 ## 🧠 Technical Architecture
 
 This implementation follows the standard Transformer decoder architecture but includes specific design choices for stability and performance:
 
-    Causal Self-Attention:
+### Causal Self-Attention:
 
-        Implements a manual look-ahead mask (torch.triu) to ensure the model predicts the next token based only on previous context, preserving the autoregressive property.
+* Implements a manual look-ahead mask (torch.triu) to ensure the model predicts the next token based only on previous context, preserving the autoregressive property.
 
-    Sinusoidal Positional Encodings:
+### Sinusoidal Positional Encodings:
 
-        Uses fixed mathematical encodings (sine/cosine) rather than learned embeddings. This allows the model to generalize better to sequence lengths not seen strictly during training.
+* Uses fixed mathematical encodings (sine/cosine) rather than learned embeddings. This allows the model to generalize better to sequence lengths not seen strictly during training.
 
-    Weight Tying:
+### Weight Tying:
 
-        The token_embedding weights are tied to the final head linear layer. This acts as a regularizer and significantly reduces the total parameter count.
+* The token_embedding weights are tied to the final head linear layer. This acts as a regularizer and significantly reduces the total parameter count.
 
-    Pre-Normalization:
+### Pre-Normalization:
 
-        LayerNorm is applied before the Attention and MLP blocks (Pre-LN), which is standard in modern LLMs (GPT-3, LLaMA) for improved training stability.
+* LayerNorm is applied before the Attention and MLP blocks (Pre-LN), which is standard in modern LLMs (GPT-3, LLaMA) for improved training stability.
 
 ## 📊 Results & Performance
 
-    Loss Tracking: Training and Test losses are logged in real-time and saved to .npy files in the data/ directory for visualization.
+* Loss Tracking: Training and Test losses are logged in real-time and saved to .npy files in the data/ directory for visualization.
 
-    Generation: The inference.py script uses Top-K sampling and Temperature scaling to prevent repetitive loops and generate coherent, diverse English text.
+* Generation: The inference.py script uses Top-K sampling and Temperature scaling to prevent repetitive loops and generate coherent, diverse English text.
 
-## 🤝 Contributing
-
-Contributions are welcome! If you'd like to improve the code:
-
-    Fork the project.
-
-    Create your feature branch (git checkout -b feature/AmazingFeature).
-
-    Commit your changes (git commit -m 'Add some AmazingFeature').
-
-    Push to the branch (git push origin feature/AmazingFeature).
-
-    Open a Pull Request.
 
 ## 📄 License
 
@@ -162,8 +147,8 @@ Distributed under the MIT License. See LICENSE for more information.
 
 🙏 Acknowledgements
 
-    "Attention Is All You Need" (Vaswani et al., 2017)
+* "Attention Is All You Need" (Vaswani et al., 2017)
 
-    Hugging Face for the robust Tokenizers and Datasets libraries.
+* Hugging Face for the robust Tokenizers and Datasets libraries.
 
-    Andrej Karpathy for the "Let's build GPT" inspiration.
+* Andrej Karpathy for the "Let's build GPT" inspiration.
