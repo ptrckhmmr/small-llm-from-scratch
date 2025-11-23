@@ -1,96 +1,179 @@
-# small-llm-from-scratch
+Here is the absolute complete README.md file content, including Prerequisites, Installation, Usage, and all other sections, contained within a single copy-pasteable block.
+Markdown
 
-🧠 Mini-GPT
+# 🤖 PyTorch GPT From Scratch
 
-This project implements a modularized, from-scratch Generative Pre-trained Transformer (GPT) model using PyTorch, designed to train on a corpus of text and perform text generation (autoregressive inference).
+![Python](https://img.shields.io/badge/Python-3.8%2B-blue)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c)
+![License](https://img.shields.io/badge/License-MIT-green)
 
-The architecture is based on the Decoder-Only Transformer and incorporates best practices like pre-normalization, residual connections, and weight tying.
+A clean, modular, and educational implementation of a Generative Pre-trained Transformer (GPT) model built entirely in PyTorch from first principles.
 
-📁 Project Structure
+![GPT Architecture](https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Full_GPT_architecture.png/800px-Full_GPT_architecture.png)
+*(Standard GPT Architecture)*
 
-The project uses a modular design to separate concerns into four core files:
-File	Role	Description
-config.py	Configuration	Central file for all hyperparameters, model sizes (N_EMBEDDING, N_LAYER), and training constants (NUM_STEPS).
-data.py	Data Pipeline	Handles dataset loading, tokenization (using GPT-2), chunking into fixed-length sequences, and preparing PyTorch DataLoaders.
-model.py	Architecture	Defines the model classes: GPTConfig, CausalSelfAttention, GPTBlock, and the main GPTModel. Also contains the robust inference function.
-train.py	Execution	The main entry point. Orchestrates data loading, model initialization, the training loop, checkpoint saving, and final inference.
-requirements.txt	Dependencies	Lists all required Python packages for full reproducibility.
+This project implements a **decoder-only Transformer** (similar to GPT-2). It is designed to be highly readable for educational purposes while incorporating modern engineering practices like **Automatic Mixed Precision (AMP)**, **Gradient Accumulation**, and **Sliding Window Inference**.
 
-🚀 Setup and Installation
+---
 
-Follow these steps to set up the environment and install dependencies.
+## 📂 Project Structure
 
-1. Environment Setup
+The codebase is refactored into single-responsibility modules for clarity:
 
-Create and activate a Python virtual environment:
+```text
+.
+├── config.py       # ⚙️ Configuration (Hyperparameters, Paths, Model Config)
+├── data.py         # 💾 Data Pipeline (Download, Tokenize, Chunk, DataLoader)
+├── model.py        # 🧠 Model Architecture (Attention, MLP, GPT Blocks)
+├── train.py        # 🏋️ Training Loop (AMP, Logging, Checkpointing)
+├── inference.py    # 🗣️ Inference (Generation, Top-K Sampling, Temp)
+├── utils.py        # 🛠️ Utilities (Seeding, Device management)
+├── requirements.txt
+├── README.md
+│
+├── data/           # (Generated) Stores .parquet datasets
+└── checkpoints/    # (Generated) Stores model weights (.pt)
+
+🚀 Getting Started
+
+1. Prerequisites
+
+    Python: Version 3.8 or higher.
+
+    Hardware: A CUDA-capable GPU is recommended for faster training, but the code automatically falls back to CPU if none is available.
+
+2. Installation
+
+Clone the repository and install the required dependencies:
 Bash
 
-# Create the environment
-python -m venv venv 
+# 1. Clone the repo
+git clone [https://github.com/yourusername/pytorch-gpt.git](https://github.com/yourusername/pytorch-gpt.git)
+cd pytorch-gpt
 
-
-2. Install Dependencies
-
-Install all necessary packages using the provided requirements.txt:
-Bash
-
+# 2. Install dependencies
 pip install -r requirements.txt
 
-3. Create Necessary Directories
-
-The script requires directories to save the processed data and the model checkpoints:
+(If you do not have a requirements.txt file yet, you can install the main packages manually):
 Bash
 
-mkdir -p data models
+pip install torch transformers datasets numpy
 
-⚙️ Configuration Details
+🛠️ Usage
 
-The project is highly configurable via config.py. The current settings are optimized for a quick test run:
-Parameter	Description
-TRAIN_ROWS	Number of samples to use for the training data generation.
-CHUNK_SIZE / SEQUENCE_LEN	The context window size (T) for the Transformer.
-N_LAYER The number of stacked Transformer blocks.
-N_EMBEDDING	The model's latent dimension (dmodel​).
-NUM_STEPS	Total optimization steps to run.
-BATCH_SIZE	Batch size per training step.
-MODEL_PATH	Location where the model checkpoint will be saved.
+Training the Model
 
-▶️ How to Execute
-
-The entire pipeline—data processing, training, and final inference—is executed by running the train.py script.
-
-1. Run the Main Script
-
-Execute the script from your terminal:
+To start training, simply run the training script. The script is self-contained: it will automatically download the Wikitext-2 dataset, process it into chunks, and begin training the model.
 Bash
 
 python train.py
 
-2. Execution Flow Details
+What happens during training?
 
-    Data Check: train.py calls data.prepare_dataloaders(). If the tokenized parquet files are not found, the script will:
+    Auto-Download: Fetches Wikitext-2 from Hugging Face if not found locally.
 
-        Download raw CNN/Daily Mail data.
+    Caching: Saves tokenized data to data/*.parquet to speed up future runs.
 
-        Tokenize articles and chunk them into sequences of length 128.
+    AMP: Uses torch.amp.autocast for faster training with less VRAM usage.
 
-        Save cnn_dailymail_train.parquet and cnn_dailymail_test.parquet to the ./data directory.
+    Logging: Prints detailed step-by-step loss reporting and saves checkpoints to the checkpoints/ folder.
 
-    Model Loading/Training:
+Running Inference
 
-        The script attempts to load the model from the path specified in config.MODEL_PATH.
-
-        If the file is not found, training begins for 1500 steps. The model will save the final checkpoint.
-
-        If the file is found, training is skipped, and the model is loaded for immediate inference.
-
-    Inference:
-
-        The trained or loaded model generates text for a fixed set of prompts, demonstrating its language capabilities.
-
-3. Restarting Training
-
-To force the model to retrain from scratch (i.e., ignore the existing checkpoint), simply delete the saved model file:
+Once the model is trained (or if you have a downloaded checkpoint), you can generate text using:
 Bash
 
-rm ./models/pretrained_gpt_model.pth
+python inference.py
+
+The script will:
+
+    Load the model parameters from checkpoints/gpt_model.pt.
+
+    Run a set of predefined prompts (e.g., "The future of AI is...").
+
+    Output the generated continuations to the console.
+
+⚙️ Configuration (config.py)
+
+All "magic numbers" and hyperparameters are centralized in config.py. You can adjust these to fit your hardware capabilities without touching the core logic.
+
+For Low-Resource (CPU / Laptop)
+
+If you are running on a CPU, use smaller dimensions:
+Python
+
+MODEL_CONFIG = GPTConfig(
+    vocabulary_size=50257,
+    n_layer=4,           # Fewer layers
+    n_head=4,            # Fewer heads
+    n_embedding=256,     # Smaller embedding dimension
+    sequence_length=128  # Shorter context
+)
+BATCH_SIZE = 8
+
+For High-Resource (GPU / Cloud)
+
+If you have a GPU (e.g., T4, A100), you can use standard GPT-2 Small settings:
+Python
+
+MODEL_CONFIG = GPTConfig(
+    vocabulary_size=50257,
+    n_layer=12,          # Standard GPT-2 Small
+    n_head=12,
+    n_embedding=768,
+    sequence_length=1024
+)
+BATCH_SIZE = 32
+ACCUMULATION_STEPS = 4
+
+🧠 Technical Architecture
+
+This implementation follows the standard Transformer decoder architecture but includes specific design choices for stability and performance:
+
+    Causal Self-Attention:
+
+        Implements a manual look-ahead mask (torch.triu) to ensure the model predicts the next token based only on previous context, preserving the autoregressive property.
+
+    Sinusoidal Positional Encodings:
+
+        Uses fixed mathematical encodings (sine/cosine) rather than learned embeddings. This allows the model to generalize better to sequence lengths not seen strictly during training.
+
+    Weight Tying:
+
+        The token_embedding weights are tied to the final head linear layer. This acts as a regularizer and significantly reduces the total parameter count.
+
+    Pre-Normalization:
+
+        LayerNorm is applied before the Attention and MLP blocks (Pre-LN), which is standard in modern LLMs (GPT-3, LLaMA) for improved training stability.
+
+📊 Results & Performance
+
+    Loss Tracking: Training and Test losses are logged in real-time and saved to .npy files in the data/ directory for visualization.
+
+    Generation: The inference.py script uses Top-K sampling and Temperature scaling to prevent repetitive loops and generate coherent, diverse English text.
+
+🤝 Contributing
+
+Contributions are welcome! If you'd like to improve the code:
+
+    Fork the project.
+
+    Create your feature branch (git checkout -b feature/AmazingFeature).
+
+    Commit your changes (git commit -m 'Add some AmazingFeature').
+
+    Push to the branch (git push origin feature/AmazingFeature).
+
+    Open a Pull Request.
+
+📄 License
+
+Distributed under the MIT License. See LICENSE for more information.
+
+🙏 Acknowledgements
+
+    "Attention Is All You Need" (Vaswani et al., 2017)
+
+    Hugging Face for the robust Tokenizers and Datasets libraries.
+
+    Andrej Karpathy for the "Let's build GPT" inspiration.
