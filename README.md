@@ -28,7 +28,7 @@ This repository provides a clean, modular, and educational implementation of a d
 
 ```
 
-🚀 Getting Started
+## 🚀 Getting Started
 
 1. Prerequisites
 
@@ -42,21 +42,21 @@ Clone the repository and install the required dependencies:
 Bash
 
 # 1. Clone the repo
+```bash
 git clone [https://github.com/yourusername/pytorch-gpt.git](https://github.com/yourusername/pytorch-gpt.git)
 cd pytorch-gpt
-
-# 2. Install dependencies
-pip install -r requirements.txt
-
-(If you do not have a requirements.txt file yet, you can install the main packages manually):
-
-```bash
-pip install torch transformers datasets numpy
 ```
 
-🛠️ Usage
+# 2. Install dependencies
+```bash
+pip install -r requirements.txt
+```
 
-Training the Model
+
+
+## 🛠️ Usage
+
+# Training the Model
 
 To start training, simply run the training script. The script is self-contained: it will automatically download the Wikitext-2 dataset, process it into chunks, and begin training the model.
 Bash
@@ -92,7 +92,7 @@ The script will:
 
     Output the generated continuations to the console.
 
-⚙️ Configuration (config.py)
+## ⚙️ Configuration (config.py)
 
 All "magic numbers" and hyperparameters are centralized in config.py. You can adjust these to fit your hardware capabilities without touching the core logic.
 
@@ -125,7 +125,7 @@ MODEL_CONFIG = GPTConfig(
 BATCH_SIZE = 32
 ACCUMULATION_STEPS = 4
 
-🧠 Technical Architecture
+## 🧠 Technical Architecture
 
 This implementation follows the standard Transformer decoder architecture but includes specific design choices for stability and performance:
 
@@ -145,13 +145,13 @@ This implementation follows the standard Transformer decoder architecture but in
 
         LayerNorm is applied before the Attention and MLP blocks (Pre-LN), which is standard in modern LLMs (GPT-3, LLaMA) for improved training stability.
 
-📊 Results & Performance
+## 📊 Results & Performance
 
     Loss Tracking: Training and Test losses are logged in real-time and saved to .npy files in the data/ directory for visualization.
 
     Generation: The inference.py script uses Top-K sampling and Temperature scaling to prevent repetitive loops and generate coherent, diverse English text.
 
-🤝 Contributing
+## 🤝 Contributing
 
 Contributions are welcome! If you'd like to improve the code:
 
@@ -165,7 +165,7 @@ Contributions are welcome! If you'd like to improve the code:
 
     Open a Pull Request.
 
-📄 License
+## 📄 License
 
 Distributed under the MIT License. See LICENSE for more information.
 
