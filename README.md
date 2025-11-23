@@ -1,12 +1,12 @@
 
 
-# 🤖 Tutorial for building a small GPT-like LLM From Scratch
+# 🤖 Tutorial for building a small GPT-like LLM from scratch
 
 ![Python](https://img.shields.io/badge/Python-3.8%2B-blue)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
-This repository provides a clean, modular, and educational implementation of a decoder-only Generative Pre-trained Transformer (GPT) model built entirely in PyTorch from first principles. In this context, it also includes practices like Automatic Mixed Precision (AMP), Gradient Accumulation, and Sliding Window Inference.  
+This repository provides a clean, modular, and educational implementation of a decoder-only Generative Pre-trained Transformer (GPT) model built entirely in PyTorch from first principles. It also covers practices like Automatic Mixed Precision (AMP), Gradient Accumulation, and Sliding Window Inference.  
 
 ---
 
@@ -40,17 +40,16 @@ This repository provides a clean, modular, and educational implementation of a d
 Clone the repository and install the required dependencies:
 Bash
 
-#### 1. Clone the repo
+#### Clone the repository
 ```bash
-git clone [https://github.com/yourusername/pytorch-gpt.git](https://github.com/yourusername/pytorch-gpt.git)
-cd pytorch-gpt
+git clone [git@github.com:ptrckhmmr/small-llm-from-scratch.git](https://github.com/ptrckhmmr/small-llm-from-scratch)
+cd small-llm-from-scratch
 ```
 
-#### 2. Install dependencies
+#### Install dependencies
 ```bash
 pip install -r requirements.txt
 ```
-
 
 
 ## 🛠️ Usage
@@ -73,22 +72,21 @@ python inference.py
 ```
 
 The script will:
+* Load the model parameters from checkpoints/gpt_model.pt.
+* Run a set of predefined prompts (e.g., "The future of AI is...").
+* Output the generated continuations to the console.
 
-Load the model parameters from checkpoints/gpt_model.pt.
-
-Run a set of predefined prompts (e.g., "The future of AI is...").
-
-Output the generated continuations to the console.
 
 ## ⚙️ Configuration (config.py)
 
-All "magic numbers" and hyperparameters are centralized in config.py. You can adjust these to fit your hardware capabilities without touching the core logic.
+All hyperparameters are centralized in config.py. You can adjust these to fit your hardware capabilities without touching the core logic.
 
 For Low-Resource (CPU / Laptop)
 
 If you are running on a CPU, use smaller dimensions:
 Python
 
+```python
 MODEL_CONFIG = GPTConfig(
     vocabulary_size=50257,
     n_layer=4,           # Fewer layers
@@ -98,11 +96,15 @@ MODEL_CONFIG = GPTConfig(
 )
 BATCH_SIZE = 8
 
+
+```markdown
+
 For High-Resource (GPU / Cloud)
 
 If you have a GPU (e.g., T4, A100), you can use standard GPT-2 Small settings:
 Python
 
+```python
 MODEL_CONFIG = GPTConfig(
     vocabulary_size=50257,
     n_layer=12,          # Standard GPT-2 Small
@@ -112,6 +114,7 @@ MODEL_CONFIG = GPTConfig(
 )
 BATCH_SIZE = 32
 ACCUMULATION_STEPS = 4
+
 
 ## 🧠 Technical Architecture
 
