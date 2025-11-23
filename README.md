@@ -81,37 +81,19 @@ The script will:
 
 All hyperparameters are centralized in config.py. You can adjust these to fit your hardware capabilities without touching the core logic.
 
-For Low-Resource (CPU / Laptop)
-
-If you are running on a CPU, use smaller dimensions:
-Python
-
-```python
-MODEL_CONFIG = GPTConfig(
-    vocabulary_size=50257,
-    n_layer=4,           # Fewer layers
-    n_head=4,            # Fewer heads
-    n_embedding=256,     # Smaller embedding dimension
-    sequence_length=128  # Shorter context
-)
-BATCH_SIZE = 8
-```
-
-For High-Resource (GPU / Cloud)
-
 If you have a GPU (e.g., T4, A100), you can use standard GPT-2 Small settings:
 Python
 
 ```python
 MODEL_CONFIG = GPTConfig(
     vocabulary_size=50257,
-    n_layer=12,          # Standard GPT-2 Small
+    n_layer=12,          
     n_head=12,
-    n_embedding=768,
-    sequence_length=1024
+    n_embedding=512,
+    sequence_length=512
 )
-BATCH_SIZE = 32
-ACCUMULATION_STEPS = 4
+BATCH_SIZE = 16
+ACCUMULATION_STEPS = 32
 ```
 
 ## 🧠 Technical Architecture
@@ -120,35 +102,35 @@ This implementation follows the standard Transformer decoder architecture but in
 
 ### Causal Self-Attention:
 
-* Implements a manual look-ahead mask (torch.triu) to ensure the model predicts the next token based only on previous context, preserving the autoregressive property.
+Implements a manual look-ahead mask (torch.triu) to ensure the model predicts the next token based only on previous context, preserving the autoregressive property.
 
 ### Sinusoidal Positional Encodings:
 
-* Uses fixed mathematical encodings (sine/cosine) rather than learned embeddings. This allows the model to generalize better to sequence lengths not seen strictly during training.
+Uses fixed mathematical encodings (sine/cosine) rather than learned embeddings. This allows the model to generalize better to sequence lengths not seen strictly during training.
 
 ### Weight Tying:
 
-* The token_embedding weights are tied to the final head linear layer. This acts as a regularizer and significantly reduces the total parameter count.
+The token_embedding weights are tied to the final head linear layer. This acts as a regularizer and significantly reduces the total parameter count.
 
 ### Pre-Normalization:
 
-* LayerNorm is applied before the Attention and MLP blocks (Pre-LN), which is standard in modern LLMs (GPT-3, LLaMA) for improved training stability.
+LayerNorm is applied before the Attention and MLP blocks (Pre-LN), which is standard in modern LLMs (GPT-3, LLaMA) for improved training stability.
 
 ## 📊 Results & Performance
 
-* Loss Tracking: Training and Test losses are logged in real-time and saved to .npy files in the data/ directory for visualization.
+Loss Tracking: Training and Test losses are logged in real-time and saved to .npy files in the data/ directory for visualization.
 
-* Generation: The inference.py script uses Top-K sampling and Temperature scaling to prevent repetitive loops and generate coherent, diverse English text.
+Generation: The inference.py script uses Top-K sampling and Temperature scaling to prevent repetitive loops and generate coherent, diverse English text.
 
 
 ## 📄 License
 
 Distributed under the MIT License. See LICENSE for more information.
 
-🙏 Acknowledgements
+## 🙏 Acknowledgements
 
-* "Attention Is All You Need" (Vaswani et al., 2017)
+"Attention Is All You Need" (Vaswani et al., 2017)
 
-* Hugging Face for the robust Tokenizers and Datasets libraries.
+Hugging Face for the robust Tokenizers and Datasets libraries.
 
-* Andrej Karpathy for the "Let's build GPT" inspiration.
+Andrej Karpathy for the "Let's build GPT" inspiration.
