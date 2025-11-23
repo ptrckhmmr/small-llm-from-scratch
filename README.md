@@ -1,24 +1,16 @@
-Here is the absolute complete README.md file content, including Prerequisites, Installation, Usage, and all other sections, contained within a single copy-pasteable block.
-Markdown
 
-# 🤖 PyTorch GPT From Scratch
+
+# 🤖 Tutorial for building a small GPT-like LLM From Scratch
 
 ![Python](https://img.shields.io/badge/Python-3.8%2B-blue)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
-A clean, modular, and educational implementation of a Generative Pre-trained Transformer (GPT) model built entirely in PyTorch from first principles.
-
-![GPT Architecture](https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Full_GPT_architecture.png/800px-Full_GPT_architecture.png)
-*(Standard GPT Architecture)*
-
-This project implements a **decoder-only Transformer** (similar to GPT-2). It is designed to be highly readable for educational purposes while incorporating modern engineering practices like **Automatic Mixed Precision (AMP)**, **Gradient Accumulation**, and **Sliding Window Inference**.
+This repository provides a clean, modular, and educational implementation of a decoder-only Generative Pre-trained Transformer (GPT) model built entirely in PyTorch from first principles. In this context, it also includes practices like Automatic Mixed Precision (AMP), Gradient Accumulation, and Sliding Window Inference.  
 
 ---
 
 ## 📂 Project Structure
-
-The codebase is refactored into single-responsibility modules for clarity:
 
 ```text
 .
@@ -32,7 +24,9 @@ The codebase is refactored into single-responsibility modules for clarity:
 ├── README.md
 │
 ├── data/           # (Generated) Stores .parquet datasets
-└── checkpoints/    # (Generated) Stores model weights (.pt)
+└── models/    # (Generated) Stores model weights (.pt)
+
+```
 
 🚀 Getting Started
 
@@ -55,9 +49,10 @@ cd pytorch-gpt
 pip install -r requirements.txt
 
 (If you do not have a requirements.txt file yet, you can install the main packages manually):
-Bash
 
+```bash
 pip install torch transformers datasets numpy
+```
 
 🛠️ Usage
 
@@ -66,7 +61,9 @@ Training the Model
 To start training, simply run the training script. The script is self-contained: it will automatically download the Wikitext-2 dataset, process it into chunks, and begin training the model.
 Bash
 
+```bash
 python train.py
+```
 
 What happens during training?
 
@@ -83,7 +80,9 @@ Running Inference
 Once the model is trained (or if you have a downloaded checkpoint), you can generate text using:
 Bash
 
+```bash
 python inference.py
+```
 
 The script will:
 
