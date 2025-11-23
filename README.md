@@ -30,24 +30,23 @@ This repository provides a clean, modular, and educational implementation of a d
 
 ## 🚀 Getting Started
 
-1. Prerequisites
+### 1. Prerequisites
 
-    Python: Version 3.8 or higher.
+* **Python:** Version 3.8 or higher.
+* **Hardware:** A CUDA-capable GPU is recommended for faster training, but the code automatically falls back to CPU if none is available.
 
-    Hardware: A CUDA-capable GPU is recommended for faster training, but the code automatically falls back to CPU if none is available.
-
-2. Installation
+### 2. Installation
 
 Clone the repository and install the required dependencies:
 Bash
 
-### 1. Clone the repo
+#### 1. Clone the repo
 ```bash
 git clone [https://github.com/yourusername/pytorch-gpt.git](https://github.com/yourusername/pytorch-gpt.git)
 cd pytorch-gpt
 ```
 
-### 2. Install dependencies
+#### 2. Install dependencies
 ```bash
 pip install -r requirements.txt
 ```
