@@ -15,9 +15,9 @@ SEED = 42
 
 # --- B. Model Architecture Configuration ---
 # These values will be used to initialize the GPTConfig object
-N_LAYER = 24 #8
-N_HEAD = 16 #8
-N_EMBEDDING = 512 #128
+N_LAYER = 12 #24 #8
+N_HEAD = 16 #32 #16 #8
+N_EMBEDDING = 512 #1024 #512 #128
 VOCAB_SIZE = 50257 # gpt2 tokenizer vocab size + 1 (for pad/unk if used)
 SEQUENCE_LEN = CHUNK_SIZE # 128
 
@@ -31,7 +31,7 @@ MODEL_CONFIG = GPTConfig(
 )
 
 # --- C. Training Configuration ---
-BATCH_SIZE = 8 #64
+BATCH_SIZE = 8 #2 #8 #64
 NUM_STEPS = 25000
 ACCUMULATION_STEPS = 32 #100
 LEARNING_RATE = 5e-4
@@ -40,6 +40,3 @@ MODEL_PATH = f"./models/pretrained_gpt_model_{DATASET_NAME}_run2.pth"
 
 # --- D. Hardware/Environment Setup ---
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-# --- E. Inference Configuration ---
-DIRECT_INFERENCE = False  # Set to True to skip training and load existing model

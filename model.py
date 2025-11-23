@@ -305,41 +305,11 @@ class GPTModel(nn.Module):
     
 
 
-#TODO: Need to implement inference function separately and refactored
 
-def inference(tokenizer, config, device, model, prompt, max_new_tokens):
-    model.eval()
-    with torch.no_grad():
-        tokens = tokenizer.encode(prompt)
-        for _ in range(max_new_tokens):
-            number_tokens = len(tokens)
-            tokens_padded = tokens + [tokenizer.eos_token_id] * (config.sequence_length - number_tokens)
-            tokens_padded = torch.tensor(tokens_padded).unsqueeze(0).to(device)
-            logits = model(tokens_padded)
-            probabilities = torch.softmax(logits[0, number_tokens-1, :], dim=-1)
-            predicted_token = torch.multinomial(probabilities, num_samples=1).item()
-            tokens.append(predicted_token)
-        return tokenizer.decode(tokens)
-    
 
+"""
 def inference(tokenizer, config, device, model, prompt: str, max_new_tokens: int) -> str:
-    """
-    Generates new text tokens based on a prompt using autoregressive sampling.
-
-    This function performs greedy decoding or sampling up to a maximum number of tokens,
-    managing sequence padding to match the model's context window.
-
-    Args:
-        tokenizer: The tokenizer (e.g., tiktoken) used to encode/decode text.
-        config: The GPT configuration object, needed for sequence_length.
-        device: The device ('cuda' or 'cpu') where the model resides.
-        model (nn.Module): The trained GPT model instance.
-        prompt (str): The starting text prompt.
-        max_new_tokens (int): The maximum number of tokens to generate.
-
-    Returns:
-        str: The complete generated text (prompt + new tokens).
-    """
+    
     model.eval() # 1. Set model to evaluation mode (disables dropout, batch norm updates)
     
     # 2. Initial Encoding
@@ -408,3 +378,22 @@ def inference(tokenizer, config, device, model, prompt: str, max_new_tokens: int
 
     # 4. Decode and Return
     return tokenizer.decode(tokens)
+"""
+
+"""
+    Generates new text tokens based on a prompt using autoregressive sampling.
+
+    This function performs greedy decoding or sampling up to a maximum number of tokens,
+    managing sequence padding to match the model's context window.
+
+    Args:
+        tokenizer: The tokenizer (e.g., tiktoken) used to encode/decode text.
+        config: The GPT configuration object, needed for sequence_length.
+        device: The device ('cuda' or 'cpu') where the model resides.
+        model (nn.Module): The trained GPT model instance.
+        prompt (str): The starting text prompt.
+        max_new_tokens (int): The maximum number of tokens to generate.
+
+    Returns:
+        str: The complete generated text (prompt + new tokens).
+"""
