@@ -41,13 +41,13 @@ This repository provides a clean, modular, and educational implementation of a d
 Clone the repository and install the required dependencies:
 Bash
 
-# 1. Clone the repo
+### 1. Clone the repo
 ```bash
 git clone [https://github.com/yourusername/pytorch-gpt.git](https://github.com/yourusername/pytorch-gpt.git)
 cd pytorch-gpt
 ```
 
-# 2. Install dependencies
+### 2. Install dependencies
 ```bash
 pip install -r requirements.txt
 ```
@@ -56,29 +56,18 @@ pip install -r requirements.txt
 
 ## 🛠️ Usage
 
-# Training the Model
+### Training the Model
 
 To start training, simply run the training script. The script is self-contained: it will automatically download the Wikitext-2 dataset, process it into chunks, and begin training the model.
-Bash
 
-```bash
+```
 python train.py
 ```
 
-What happens during training?
-
-    Auto-Download: Fetches Wikitext-2 from Hugging Face if not found locally.
-
-    Caching: Saves tokenized data to data/*.parquet to speed up future runs.
-
-    AMP: Uses torch.amp.autocast for faster training with less VRAM usage.
-
-    Logging: Prints detailed step-by-step loss reporting and saves checkpoints to the checkpoints/ folder.
-
-Running Inference
+### Running Inference
 
 Once the model is trained (or if you have a downloaded checkpoint), you can generate text using:
-Bash
+
 
 ```bash
 python inference.py
@@ -86,11 +75,11 @@ python inference.py
 
 The script will:
 
-    Load the model parameters from checkpoints/gpt_model.pt.
+Load the model parameters from checkpoints/gpt_model.pt.
 
-    Run a set of predefined prompts (e.g., "The future of AI is...").
+Run a set of predefined prompts (e.g., "The future of AI is...").
 
-    Output the generated continuations to the console.
+Output the generated continuations to the console.
 
 ## ⚙️ Configuration (config.py)
 
