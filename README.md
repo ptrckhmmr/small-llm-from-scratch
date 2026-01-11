@@ -230,8 +230,8 @@ plt.show()
 
 | Phase | Steps | Time (A100 GPU) |
 |-------|-------|-----------------|
-| Pre-training | 50,000 | ~7-8 hours |
-| SFT | 5,000 | ~30-60 minutes |
+| Pre-training | 500,000 | ~7-8 hours |
+| SFT | 1,500 | ~5-10 minutes |
 | Inference | - | ~1-2 sec/response |
 
 ---
