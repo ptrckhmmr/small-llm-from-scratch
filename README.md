@@ -39,8 +39,7 @@ The implementation includes modern training practices like Automatic Mixed Preci
 ### 1. Prerequisites
 
 * **Python:** Version 3.8 or higher
-* **Hardware:** A CUDA-capable GPU is recommended for training (~16GB+ VRAM), but the code automatically falls back to CPU
-
+* **Hardware:** A CUDA-capable GPU is recommended for training (~16GB+ VRAM)
 ### 2. Installation
 
 Clone the repository and install the required dependencies:
@@ -70,7 +69,7 @@ python pre-training.py
 - Downloads WikiText-103 from Hugging Face
 - Tokenizes and chunks the text into 512-token sequences
 - Trains the GPT model with warmup + cosine annealing schedule
-- Saves checkpoints to `./models/pretrained_gpt_model_wikitext_testrun.pth`
+- Saves checkpoints to `./models/pretrained_gpt_model_wikitext_0_500k.pth`
 
 ### Step 2: Supervised Fine-Tuning (SFT)
 
@@ -84,7 +83,7 @@ python sft-training.py
 - Loads the pre-trained checkpoint
 - Downloads and processes the GammaCorpus QA dataset
 - Fine-tunes with a lower learning rate and adaptive scheduling
-- Saves the fine-tuned model to `./models/sft_finetuned_gpt_model.pth`
+- Saves the fine-tuned model to `./models/sft_finetuned_gpt_model_rubenroy_GammaCorpus-Fact-QA-450k_0_500k_sft1500.pth`
 
 ### Step 3: Inference
 
@@ -121,20 +120,18 @@ MODEL_CONFIG = GPTConfig(
 
 ```python
 BATCH_SIZE = 8
-ACCUMULATION_STEPS = 8      # Effective batch = 64
-NUM_STEPS = 50000           # ~1.3 epochs over WikiText-103
-LEARNING_RATE = 5e-4
-# Uses OneCycleLR: 5% warmup + cosine decay
+ACCUMULATION_STEPS = 64      
+NUM_STEPS = 500000           
+LEARNING_RATE = 1e-3
 ```
 
 ### SFT Configuration
 
 ```python
 SFT_BATCH_SIZE = 32
-SFT_ACCUMULATION_STEPS = 4  # Effective batch = 128
-SFT_NUM_STEPS = 5000        # ~10 epochs over QA dataset
-SFT_LEARNING_RATE = 3e-5    # 10x lower than pre-training
-# Uses ReduceLROnPlateau: adaptive based on validation loss
+SFT_ACCUMULATION_STEPS = 4  
+SFT_NUM_STEPS = 1500        
+SFT_LEARNING_RATE = 2e-5 
 ```
 
 ---
@@ -180,7 +177,7 @@ This implementation follows the standard Transformer decoder architecture with m
 │                        PRE-TRAINING                             │
 │  Dataset: WikiText-103 (~1.28B tokens)                          │
 │  Task: Next-token prediction (language modeling)                │
-│  Schedule: OneCycleLR (5% warmup → cosine decay)                │
+│  Schedule: OneCycleLR (1% warmup → cosine decay)                │
 │  Output: pretrained_gpt_model_wikitext_testrun.pth              │
 └─────────────────────────────────────────────────────────────────┘
                               │
@@ -233,7 +230,7 @@ plt.show()
 
 | Phase | Steps | Time (A100 GPU) |
 |-------|-------|-----------------|
-| Pre-training | 50,000 | ~8-12 hours |
+| Pre-training | 50,000 | ~7-8 hours |
 | SFT | 5,000 | ~30-60 minutes |
 | Inference | - | ~1-2 sec/response |
 
@@ -248,5 +245,6 @@ Distributed under the MIT License. See `LICENSE` for more information.
 ## 🙏 Acknowledgements
 
 - ["Attention Is All You Need"](https://arxiv.org/abs/1706.03762) (Vaswani et al., 2017)
+- ["Improving Language Understanding by Generative Pre-Training"](https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf) (Radford et al., 2018)
 - [Hugging Face](https://huggingface.co/) for the Transformers, Tokenizers, and Datasets libraries
-- [Andrej Karpathy](https://karpathy.ai/) for the "Let's build GPT" inspiration
+- [Andrej Karpathy](https://karpathy.ai/) & [Kevinpdev](https://github.com/kevinpdev/gpt-from-scratch/tree/main) for the "Let's build GPT" inspiration

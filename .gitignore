@@ -4,6 +4,5 @@ logs/
 models/
 .DS_Store
 run_training.sbatch
-REPORT.md
 *.pyc
 .env
