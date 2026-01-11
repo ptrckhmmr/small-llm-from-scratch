@@ -14,13 +14,15 @@ class GPTConfig:
         n_head (int): The number of attention heads in the MultiHeadAttention layer.
         n_embedding (int): The dimension of the token embeddings (model dimension).
         sequence_length (int): The maximum sequence length (context window size).
+        dropout (float): Dropout probability for regularization (default: 0.1).
     """
-    def __init__(self, vocabulary_size: int, n_layer: int, n_head: int, n_embedding: int, sequence_length: int):
+    def __init__(self, vocabulary_size: int, n_layer: int, n_head: int, n_embedding: int, sequence_length: int, dropout: float = 0.1):
         self.vocabulary_size = vocabulary_size
         self.n_layer = n_layer
         self.n_head = n_head
         self.n_embedding = n_embedding
         self.sequence_length = sequence_length
+        self.dropout = dropout
 
 
 
@@ -72,28 +74,35 @@ class CausalSelfAttention(nn.Module):
 
     This attention layer applies a look-ahead mask to ensure a token only
     attends to previous tokens in the sequence.
+
+    NOTE: This class is kept for educational comparison. The actual model uses
+    MultiHeadAttention below, which is a more efficient batched implementation.
+    This single-head version helps illustrate the core attention mechanism
+    before scaling to multiple heads.
     """
-    def __init__(self, config: GPTConfig, device: torch.device):
+    def __init__(self, config: GPTConfig, head_dim: int, device: torch.device):
         """
         Initializes the layer.
 
         Args:
             config: The GPT configuration object.
+            head_dim: The dimension of each attention head.
             device: The device (e.g., 'cuda' or 'cpu') for the parameters.
         """
         super().__init__()
-        
-        # Refactoring: In PyTorch, nn.Linear is generally preferred over nn.Parameter for weight matrices
-        # as it handles initialization and device placement more naturally.
-        # However, for a *from-scratch* implementation, using nn.Parameter is acceptable 
-        # to show explicit weight matrices, but we must handle device manually.
+        self.head_dim = head_dim
 
-        # For production-level PyTorch, use nn.Linear(config.n_embedding, config.n_embedding)
-        self.Wq = nn.Parameter(torch.randn(config.n_embedding, config.n_embedding) / math.sqrt(config.n_embedding)).to(device) # Query weights
-        self.Wk = nn.Parameter(torch.randn(config.n_embedding, config.n_embedding) / math.sqrt(config.n_embedding)).to(device) # Key weights
-        self.Wv = nn.Parameter(torch.randn(config.n_embedding, config.n_embedding) / math.sqrt(config.n_embedding)).to(device) # Value weights
-        
-        self.d_k = config.n_embedding # Dimension for scaling factor
+        # For production-level PyTorch, use nn.Linear(config.n_embedding, head_dim)
+        self.Wq = nn.Linear(config.n_embedding, head_dim, bias=False, device=device)
+        self.Wk = nn.Linear(config.n_embedding, head_dim, bias=False, device=device)
+        self.Wv = nn.Linear(config.n_embedding, head_dim, bias=False, device=device)
+        self.d_k = head_dim  # Scaling factor should be head_dim
+
+        # Pre-compute causal mask and register as buffer (moves with model to device)
+        # Upper triangular matrix with True above the diagonal (positions to mask)
+        self.register_buffer('causal_mask', 
+            torch.triu(torch.ones(config.sequence_length, config.sequence_length), diagonal=1).bool()
+        )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
@@ -103,14 +112,14 @@ class CausalSelfAttention(nn.Module):
             x (torch.Tensor): Input tensor of shape (batch_size, seq_len, n_embedding).
 
         Returns:
-            torch.Tensor: Output tensor of shape (batch_size, seq_len, n_embedding).
+            torch.Tensor: Output tensor of shape (batch_size, seq_len, head_dim).
         """
         B, T, C = x.shape # Batch size, Sequence length, Channel/Embedding dimension
 
         # 1. Compute Q, K, V
-        queries = x @ self.Wq # (B, T, C) @ (C, C) -> (B, T, C)
-        keys = x @ self.Wk
-        values = x @ self.Wv
+        queries = self.Wq(x) #x @ self.Wq # (B, T, C) @ (C, C) -> (B, T, C)
+        keys = self.Wk(x) # x @ self.Wk
+        values = self.Wv(x) # x @ self.Wv
 
         # 2. Compute Attention Scores (Q * K^T)
         qkt = queries @ keys.transpose(-2, -1) # (B, T, C) @ (B, C, T) -> (B, T, T)
@@ -119,13 +128,9 @@ class CausalSelfAttention(nn.Module):
         qkt_scaled = qkt / math.sqrt(self.d_k)
 
         # 4. Causal Masking (Look-ahead)
-        # Create an upper-triangular matrix (excluding the diagonal) filled with ones.
-        causal_mask = torch.triu(
-            torch.ones(T, T, device=x.device, dtype=torch.bool), 
-            diagonal=1
-        )
+        # Use pre-computed mask, sliced to current sequence length
         # Fill masked positions (future tokens) with negative infinity
-        qkt_scaled.masked_fill_(causal_mask, float('-inf'))
+        qkt_scaled.masked_fill_(self.causal_mask[:T, :T], float('-inf'))
 
         # 5. Softmax
         attn_weights = F.softmax(qkt_scaled, dim=-1)
@@ -139,7 +144,10 @@ class CausalSelfAttention(nn.Module):
 
 class MultiHeadAttention(nn.Module):
     """
-    Wrapper for multiple CausalSelfAttention heads, followed by a linear projection.
+    Efficient Multi-Head Causal Self-Attention using batched matrix operations.
+    
+    Instead of running each head sequentially, this implementation computes all heads
+    in parallel by reshaping tensors to include the head dimension in the batch.
     """
     def __init__(self, config: GPTConfig, device: torch.device):
         """
@@ -147,24 +155,36 @@ class MultiHeadAttention(nn.Module):
 
         Args:
             config: The GPT configuration object.
-            device: The device for the projection layer.
+            device: The device for the layers.
         """
         super().__init__()
         self.n_head = config.n_head
         self.n_embedding = config.n_embedding
+        self.head_dim = config.n_embedding // config.n_head
+        
+        assert config.n_embedding % config.n_head == 0, "n_embedding must be divisible by n_head"
 
-        # The individual heads are simple single-head attention layers
-        self.attention_heads = nn.ModuleList([
-            CausalSelfAttention(config, device) for _ in range(self.n_head)
-        ])
+        # Single linear layers that project to all heads at once
+        # Output shape: (B, T, n_embedding) where n_embedding = n_head * head_dim
+        self.Wq = nn.Linear(config.n_embedding, config.n_embedding, bias=False, device=device)
+        self.Wk = nn.Linear(config.n_embedding, config.n_embedding, bias=False, device=device)
+        self.Wv = nn.Linear(config.n_embedding, config.n_embedding, bias=False, device=device)
         
         # Output projection layer to mix the head outputs
-        self.projection = nn.Linear(self.n_embedding * self.n_head, self.n_embedding).to(device)
-
+        self.projection = nn.Linear(config.n_embedding, config.n_embedding, device=device)
+        
+        # Dropout layers
+        self.attn_dropout = nn.Dropout(config.dropout)  # Applied after softmax
+        self.resid_dropout = nn.Dropout(config.dropout)  # Applied after projection
+        
+        # Pre-compute causal mask and register as buffer
+        self.register_buffer('causal_mask', 
+            torch.triu(torch.ones(config.sequence_length, config.sequence_length, device=device), diagonal=1).bool()
+        )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Performs the forward pass by running all heads in parallel and projecting the result.
+        Performs efficient multi-head attention using batched operations.
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, seq_len, n_embedding).
@@ -172,14 +192,39 @@ class MultiHeadAttention(nn.Module):
         Returns:
             torch.Tensor: Output tensor of shape (batch_size, seq_len, n_embedding).
         """
-        # Collect outputs from all heads (each is B, T, C)
-        head_outputs = [head(x) for head in self.attention_heads]
+        B, T, C = x.shape  # Batch size, Sequence length, Embedding dimension
+
+        # 1. Compute Q, K, V for all heads at once
+        # Shape: (B, T, n_embedding) -> (B, T, n_head, head_dim) -> (B, n_head, T, head_dim)
+        q = self.Wq(x).view(B, T, self.n_head, self.head_dim).transpose(1, 2)
+        k = self.Wk(x).view(B, T, self.n_head, self.head_dim).transpose(1, 2)
+        v = self.Wv(x).view(B, T, self.n_head, self.head_dim).transpose(1, 2)
+
+        # 2. Compute attention scores for all heads in parallel
+        # (B, n_head, T, head_dim) @ (B, n_head, head_dim, T) -> (B, n_head, T, T)
+        attn_scores = q @ k.transpose(-2, -1)
         
-        # Concatenate outputs along the embedding dimension (C) -> (B, T, C * n_head)
-        multihead_output = torch.cat(head_outputs, dim=-1)
+        # 3. Scale by sqrt(head_dim)
+        attn_scores = attn_scores / math.sqrt(self.head_dim)
         
-        # Project back to the original embedding dimension (C)
-        return self.projection(multihead_output)
+        # 4. Apply causal mask (same mask for all heads)
+        attn_scores.masked_fill_(self.causal_mask[:T, :T], float('-inf'))
+        
+        # 5. Softmax to get attention weights
+        attn_weights = F.softmax(attn_scores, dim=-1)
+        
+        # 6. Apply attention dropout (prevents over-reliance on specific tokens)
+        attn_weights = self.attn_dropout(attn_weights)
+        
+        # 7. Apply attention weights to values
+        # (B, n_head, T, T) @ (B, n_head, T, head_dim) -> (B, n_head, T, head_dim)
+        attn_output = attn_weights @ v
+        
+        # 8. Reshape back: (B, n_head, T, head_dim) -> (B, T, n_head, head_dim) -> (B, T, n_embedding)
+        attn_output = attn_output.transpose(1, 2).contiguous().view(B, T, C)
+        
+        # 9. Final projection with residual dropout
+        return self.resid_dropout(self.projection(attn_output))
 
 
 
@@ -212,6 +257,9 @@ class GPTBlock(nn.Module):
             nn.Linear(4 * config.n_embedding, config.n_embedding, device=device)  # Added device argument
         )
         self.layernorm2 = nn.LayerNorm(config.n_embedding, device=device) # Added device argument
+        
+        # Residual dropout for feed-forward output
+        self.resid_dropout = nn.Dropout(config.dropout)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
@@ -225,10 +273,12 @@ class GPTBlock(nn.Module):
         """
         # First Sub-Block: Pre-Norm Multi-Head Attention + Residual Connection
         # LayerNorm is applied *before* attention (Pre-Normalization, common in modern GPT variants)
+        # Note: Residual dropout for attention is already applied inside MultiHeadAttention
         x = x + self.multiheadattention(self.layernorm1(x))
         
         # Second Sub-Block: Pre-Norm Feed-Forward + Residual Connection
-        x = x + self.feedforward(self.layernorm2(x))
+        # Apply residual dropout after feed-forward, before adding to residual
+        x = x + self.resid_dropout(self.feedforward(self.layernorm2(x)))
 
         return x
 
@@ -255,9 +305,13 @@ class GPTModel(nn.Module):
         
         # 1. Embedding Layers
         self.token_embedding = nn.Embedding(config.vocabulary_size, config.n_embedding, device=device)
-        self.position_encoding = get_positional_encoding(
+        # Register positional encoding as buffer so it moves with model.to(device)
+        self.register_buffer('position_encoding', get_positional_encoding(
             config.sequence_length, config.n_embedding, 10000, device
-        )
+        ))
+        
+        # Embedding dropout (applied after combining token + positional embeddings)
+        self.embed_dropout = nn.Dropout(config.dropout)
         
         # 2. Transformer Blocks
         # nn.Sequential conveniently runs layers in order
@@ -271,7 +325,7 @@ class GPTModel(nn.Module):
         # weights are often tied for efficiency and regularization.
         self.head.weight = self.token_embedding.weight # Share weights
 
-        #TODO: Double check weight tying implementation
+        
         
     def forward(self, idx: torch.Tensor) -> torch.Tensor:
         """
@@ -291,8 +345,10 @@ class GPTModel(nn.Module):
         position_emb = self.position_encoding[:, :T, :] 
         
         x = token_emb + position_emb # (B, T, C)
+        
+        # Apply embedding dropout
+        x = self.embed_dropout(x)
 
-        #TODO : Verify broadcasting behavior here
 
         # 2. Transformer Blocks
         x = self.blocks(x)
@@ -307,93 +363,3 @@ class GPTModel(nn.Module):
 
 
 
-"""
-def inference(tokenizer, config, device, model, prompt: str, max_new_tokens: int) -> str:
-    
-    model.eval() # 1. Set model to evaluation mode (disables dropout, batch norm updates)
-    
-    # 2. Initial Encoding
-    tokens = tokenizer.encode(prompt)
-    current_tokens_count = len(tokens)
-    
-    # The generation loop should stop if the prompt is already too long
-    if current_tokens_count > config.sequence_length:
-        print(f"Warning: Prompt length ({current_tokens_count}) exceeds max sequence length ({config.sequence_length}).")
-        tokens = tokens[-config.sequence_length:]
-        current_tokens_count = config.sequence_length
-
-    # --- Inference Loop ---
-    with torch.no_grad(): # 3. Disable gradient tracking for efficiency and stability
-        
-        for _ in range(max_new_tokens):
-            # A. Prepare Input for the Model
-            
-            # Refactoring: Use slicing to enforce the context window limit (T)
-            # This ensures that even in the loop, we only feed the max allowed tokens.
-            context_tokens = tokens[-config.sequence_length:]
-            
-            # Pad the context to the model's max sequence length (T)
-            # The model is trained on sequences of length T, so we must pad to T.
-            num_to_pad = config.sequence_length - len(context_tokens)
-            
-            # Refactoring: Use the actual tokenizer.pad_token_id if available,
-            # or continue using the provided eos_token_id for simplicity in this case.
-            tokens_padded = context_tokens + [tokenizer.eos_token_id] * num_to_pad
-            
-            # Convert to tensor and move to device
-            input_tensor = torch.tensor(tokens_padded).unsqueeze(0).to(device) # (1, T)
-            
-            # B. Forward Pass
-            logits = model(input_tensor) # (1, T, vocab_size)
-            
-            # C. Sample Next Token
-            
-            # The prediction is for the token *after* the last non-padded token.
-            # When padding is used, the relevant logit is at index (T - 1) if the whole 
-            # sequence is fed, but since we are slicing the input to T, the relevant 
-            # logit is at the last *actual* token position.
-            
-            # Refactoring: The index should be len(context_tokens) - 1, NOT config.sequence_length - 1
-            # logits[0, -1, :] grabs the logit for the last position of the input_tensor,
-            # which is the position to predict the *next* token.
-            
-            # We grab the logits for the last valid (non-padded) token position
-            # Use -1 to be robust to full context windows.
-            next_token_logits = logits[0, len(context_tokens) - 1, :]
-            
-            # Convert logits to probabilities
-            probabilities = torch.softmax(next_token_logits, dim=-1)
-            
-            # Sample the next token
-            predicted_token = torch.multinomial(probabilities, num_samples=1).item()
-            
-            # D. Update Sequence and Stop Condition
-            
-            # Stop if the model predicts the End-Of-Sequence token
-            if predicted_token == tokenizer.eos_token_id:
-                break
-                
-            # Append the new token to the sequence
-            tokens.append(predicted_token)
-
-    # 4. Decode and Return
-    return tokenizer.decode(tokens)
-"""
-
-"""
-    Generates new text tokens based on a prompt using autoregressive sampling.
-
-    This function performs greedy decoding or sampling up to a maximum number of tokens,
-    managing sequence padding to match the model's context window.
-
-    Args:
-        tokenizer: The tokenizer (e.g., tiktoken) used to encode/decode text.
-        config: The GPT configuration object, needed for sequence_length.
-        device: The device ('cuda' or 'cpu') where the model resides.
-        model (nn.Module): The trained GPT model instance.
-        prompt (str): The starting text prompt.
-        max_new_tokens (int): The maximum number of tokens to generate.
-
-    Returns:
-        str: The complete generated text (prompt + new tokens).
-"""

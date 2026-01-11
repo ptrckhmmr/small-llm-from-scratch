@@ -4,6 +4,7 @@ from transformers import AutoTokenizer
 
 import config
 from utils import set_seed
+from model import GPTModel
 
 def generate_text(model: torch.nn.Module, tokenizer: AutoTokenizer, prompt: str, max_new_tokens: int, device: torch.device, temperature: float = 1.0, top_k: int = None) -> str:
     """
@@ -56,6 +57,11 @@ def generate_text(model: torch.nn.Module, tokenizer: AutoTokenizer, prompt: str,
             # Sample from the distribution
             idx_next = torch.multinomial(probs, num_samples=1) # Shape: (1, 1)
             
+            # EOS token check to stop generation
+            if idx_next.item() == tokenizer.eos_token_id:
+                idx = torch.cat((idx, idx_next), dim=1)
+                break
+
             # Append sampled index to the running sequence
             idx = torch.cat((idx, idx_next), dim=1)
 
@@ -76,31 +82,39 @@ def main():
     hf_tokenizer = AutoTokenizer.from_pretrained("gpt2")
 
     # 3. Load Model
-    # Since train.py uses torch.save(model), we load the full object.
-    # If using state_dict, we would initialize the model first then load weights.
     if not torch.cuda.is_available() and config.DEVICE.type == 'cuda':
         print("Warning: Config requests CUDA but it is not available. Loading to CPU.")
         map_location = 'cpu'
     else:
         map_location = config.DEVICE
 
+    # Initialize the architecture
+    model = GPTModel(config.MODEL_CONFIG, config.DEVICE).to(config.DEVICE)
     try:
-        print(f"Loading model from {config.MODEL_PATH}...")
-        model = torch.load(config.MODEL_PATH, map_location=map_location)
-        model.to(config.DEVICE)
+        print(f"Loading model weights from {config.SFT_MODEL_PATH}...")
+        checkpoint = torch.load(config.SFT_MODEL_PATH, map_location=map_location, weights_only=False)
+        # Handle both old format (just state_dict) and new format (full checkpoint)
+        if 'model_state_dict' in checkpoint:
+            model.load_state_dict(checkpoint['model_state_dict'])
+        else:
+            model.load_state_dict(checkpoint)
         print("Model loaded successfully.")
     except FileNotFoundError:
-        print(f"Error: Model file not found at {config.MODEL_PATH}. Please run train.py first.")
+        print(f"Error: Model file not found at {config.SFT_MODEL_PATH}. Please run train.py first.")
         return
 
     # 4. Define Prompts
     prompts = [
         "The declaration of independence was signed in",
-        "Who are you?",
-        "Fire is",
+        "What is the color of the sky on a clear day?",
+        "At what temperature does water boil?",
         "The capital of the USA is",
-        "Artificial Intelligence will"
+        "In which state is Grant County located?",
+        "What is the largest mammal on Earth?",
     ]
+
+    if config.SFT_EVALUATION_PROMPTS:
+        prompts = [f"Question: {p}\nAnswer:" for p in prompts]
     
     max_gen_tokens = 30
     
